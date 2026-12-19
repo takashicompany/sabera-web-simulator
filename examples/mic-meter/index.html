@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mic-meter</title>
+  <style>
+    body { margin: 0; font: 14px/1.6 -apple-system, "Hiragino Sans", sans-serif; background: #fff; color: #222; }
+    header { background: #111; color: #6f6; padding: 14px 16px; font-weight: 600; }
+    main { padding: 12px 16px; }
+    button { width: 100%; padding: 12px; margin: 6px 0; border-radius: 10px; border: 1px solid #ccc; background: #fafafa; font: inherit; }
+    .small { color: #777; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>mic-meter — グラスのマイク音量を表示</header>
+  <main>
+    <p class="small">グラスのマイク（PCM16 / 16kHz / モノラル、20ms ごと）を受け取り、音量を分割レイアウトに出す。</p>
+    <button id="start">マイク開始</button>
+    <button id="stop">マイク停止</button>
+    <p id="info">-</p>
+  </main>
+  <script src="../../sdk/sabera.js"></script>
+  <script>
+    let peak = 0, chunks = 0, timer = null;
+
+    sabera.on('mic', ({ samples }) => {
+      chunks++;
+      for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]) / 32768);
+    });
+
+    document.getElementById('start').onclick = () => {
+      sabera.openGlassMic();
+      sabera.startMicStreaming();
+      sabera.sendLayout('TOP_BOTTOM', { 0: 'MIC', 1: '' });
+      clearInterval(timer);
+      timer = setInterval(() => {
+        const db = peak > 0 ? Math.max(-60, 20 * Math.log10(peak)) : -60;
+        const bar = '■'.repeat(Math.round((db + 60) / 4));
+        sabera.sendLayoutTexts({ 1: `${db.toFixed(0)}dB ${bar}` });
+        document.getElementById('info').textContent = `${chunks} チャンク受信 / ${db.toFixed(1)} dB`;
+        peak = 0;
+      }, 300);
+    };
+    document.getElementById('stop').onclick = () => {
+      clearInterval(timer);
+      sabera.stopMicStreaming();
+      sabera.closeGlassMic();
+      sabera.closeLayout();
+    };
+  </script>
+</body>
+</html>

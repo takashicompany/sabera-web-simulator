@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SABERA Simulator</title>
+  <link rel="stylesheet" href="simulator.css">
+</head>
+<body>
+  <header>
+    <h1>SABERA Simulator <small>非公式</small></h1>
+    <input id="appUrl" type="text" spellcheck="false" placeholder="プラグインの URL（例: http://localhost:5173/）">
+    <button id="loadApp">読み込む</button>
+    <button id="reloadApp" title="プラグインを再読み込み">↻</button>
+    <select id="examples">
+      <option value="">サンプル…</option>
+      <option value="examples/showcase/">showcase（全ページ）</option>
+      <option value="examples/dodge/">dodge（首振りゲーム）</option>
+      <option value="examples/mic-meter/">mic-meter（マイク）</option>
+    </select>
+  </header>
+
+  <main>
+    <section class="col phone">
+      <h2>スマホ（プラグイン）</h2>
+      <div class="phone-frame"><iframe id="app" title="プラグイン" allow="microphone"></iframe></div>
+    </section>
+
+    <section class="col glass">
+      <h2>グラス表示 <small>640×480・右目・緑8階調</small></h2>
+      <div class="display-wrap">
+        <canvas id="display" width="640" height="480"></canvas>
+      </div>
+      <div id="statusLine" class="status"></div>
+      <div class="touch-row">
+        <div id="touchpad" title="1回=タップ / 2回=ダブルタップ / 長押し=ホールド">テンプルのタッチ部分<br><small>クリック・ダブルクリック・長押し</small></div>
+        <div class="gesture-buttons">
+          <button data-gesture="SINGLE_TAP">タップ <kbd>Space</kbd></button>
+          <button data-gesture="DOUBLE_TAP">ダブルタップ <kbd>D</kbd></button>
+          <button data-gesture="HOLD">長押し <kbd>H</kbd></button>
+        </div>
+      </div>
+      <div class="row">
+        <button id="userHome">グラス側でホームに戻る</button>
+        <button id="resetGlass">表示をリセット</button>
+      </div>
+      <p class="hint">表示部をドラッグ、または矢印キーで頭の向きを変えられる（Shift で大きく、0 で正面）。</p>
+    </section>
+
+    <section class="col side">
+      <fieldset>
+        <legend>接続</legend>
+        <label><input id="connected" type="checkbox" checked> グラスと接続中</label>
+        <label title="SDK 1.2.1 の pauseConnection / resumeConnection"><input id="paused" type="checkbox"> 接続を一時停止（公式アプリに譲る）</label>
+        <label>ファーム
+          <select id="firmware">
+            <option>1.5.0</option>
+            <option>1.2.0</option>
+            <option>1.1.0</option>
+            <option>1.0.0</option>
+          </select>
+        </label>
+        <label>通信速度 <input id="throughput" type="range" min="2" max="100" value="20"> <span id="throughputVal"></span></label>
+        <label><input id="instant" type="checkbox"> 通信の遅さを無視</label>
+        <div class="status">実効: <span id="linkRate">0 KB/s</span></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>グラスの設定（表示の位置）</legend>
+        <label title="DISPLAY_HEIGHT_LEVEL。キャンバスの上端 = 画面の 60 + この値">表示の高さ <input id="heightLevel" type="number" min="0" max="150" value="60" style="width:4em"></label>
+        <label title="DISPLAY_DISTANCE_LEVEL。キャンバスの左端 = 画面の 32 + この値">表示の距離 <input id="distanceLevel" type="number" min="0" max="80" value="27" style="width:4em"></label>
+        <div class="status">見える範囲: <span id="visibleCanvas"></span></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>電池</legend>
+        <label>残量 <input id="battery" type="range" min="0" max="100" value="80"> <span id="batteryVal"></span></label>
+        <label><input id="charging" type="checkbox"> 充電中</label>
+      </fieldset>
+
+      <fieldset>
+        <legend>頭の向き（IMU）: <span id="imuState">停止</span></legend>
+        <label>左右 <input id="yaw" type="range" min="-180" max="180" value="0"> <span id="yawVal"></span></label>
+        <label>上下 <input id="pitch" type="range" min="-90" max="90" value="0"> <span id="pitchVal"></span></label>
+        <label>頻度
+          <select id="imuHz">
+            <option value="10">10Hz</option>
+            <option value="20" selected>20Hz</option>
+            <option value="50">50Hz</option>
+          </select>
+        </label>
+        <button id="headReset">正面に戻す</button>
+      </fieldset>
+
+      <fieldset>
+        <legend>マイク: <span id="micState">停止</span></legend>
+        <label>入力
+          <select id="micSource">
+            <option value="pc">PC のマイク</option>
+            <option value="tone">テストトーン（440Hz）</option>
+            <option value="silence">無音</option>
+          </select>
+        </label>
+        <div class="meter"><div id="micMeter"></div></div>
+      </fieldset>
+
+      <fieldset class="log-box">
+        <legend>ログ</legend>
+        <div class="row">
+          <label><input id="logCalls" type="checkbox" checked> 呼び出し</label>
+          <label><input id="logHideFrames" type="checkbox" checked> 画像の送信を省く</label>
+          <button id="logClear">消す</button>
+        </div>
+        <div id="log"></div>
+      </fieldset>
+    </section>
+  </main>
+
+  <script type="module" src="simulator.js"></script>
+</body>
+</html>

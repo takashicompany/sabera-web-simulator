@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dodge</title>
+  <style>
+    body { margin: 0; font: 14px/1.6 -apple-system, "Hiragino Sans", sans-serif; background: #0d0f12; color: #ddd; }
+    header { padding: 14px 16px; color: #6f6; font-weight: 600; }
+    main { padding: 0 16px; }
+    canvas { width: 100%; image-rendering: pixelated; background: #000; border-radius: 6px; }
+    button { width: 100%; padding: 12px; margin: 8px 0; border-radius: 10px; border: 1px solid #333; background: #1c2027; color: #ddd; font: inherit; }
+    .small { color: #888; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>dodge — 首を振って落ちてくる岩をよける</header>
+  <main>
+    <p class="small">グラスのタップで開始。正面が中央で、左右に約60°向くと端に着く。描いた絵をそのままキャンバスのアニメーションとして送る例。</p>
+    <canvas id="view" width="160" height="100"></canvas>
+    <p id="info">タップで開始</p>
+    <button id="start">開始（グラスのタップと同じ）</button>
+  </main>
+
+  <script src="../../sdk/sabera.js"></script>
+  <script>
+    const W = 160, H = 100;             // グラスに送る1コマの大きさ
+    const TICK_MS = 150;                // 1コマの間隔
+    const EDGE_DEG = 60;                // 端まで首を回す角度
+    const view = document.getElementById('view');
+    const g = view.getContext('2d');
+
+    let yaw = null, centerYaw = null;
+    let playing = false, timer = null;
+    let player, rocks, score, best = 0;
+
+    sabera.on('imu', (d) => { yaw = d.yawDegrees; });
+    sabera.on('gesture', (e) => { if (e.type === 'SINGLE_TAP' && !playing) start(); });
+    document.getElementById('start').onclick = () => { if (!playing) start(); };
+
+    sabera.ready().then(() => {
+      sabera.startImuData();
+      showTitle();
+    });
+
+    function showTitle(text = 'DODGE\nタップで開始') {
+      sabera.sendCanvas([{ id: 0, x: 0, y: 140, width: 576, height: 90, text }]);
+    }
+
+    function normalize(d) { while (d > 180) d -= 360; while (d < -180) d += 360; return d; }
+
+    function start() {
+      playing = true;
+      // ヨーは絶対方位ではない。始めた向きを中央にする
+      centerYaw = yaw ?? 0;
+      player = W / 2;
+      rocks = [];
+      score = 0;
+      sabera.sendCanvas([{ id: 0, x: 8, y: 8, width: 300, height: 34, text: 'SCORE 0' }]);
+      sabera.startCanvasAnimation({ x: (576 - W) / 2, y: 130, width: W, height: H, intervalMs: TICK_MS });
+      timer = setInterval(tick, TICK_MS);
+    }
+
+    function tick() {
+      // ヨーは右を向くと減るので反転する
+      const offset = -normalize((yaw ?? centerYaw) - centerYaw) / EDGE_DEG;
+      player = Math.max(6, Math.min(W - 6, W / 2 + offset * (W / 2)));
+
+      if (Math.random() < 0.35 + score / 600) rocks.push({ x: Math.random() * W, y: -6, r: 4 + Math.random() * 5, v: 4 + Math.random() * 3 + score / 80 });
+      rocks.forEach((r) => (r.y += r.v));
+      rocks = rocks.filter((r) => r.y < H + 10);
+
+      const hit = rocks.some((r) => Math.hypot(r.x - player, r.y - (H - 10)) < r.r + 5);
+      draw(hit);
+      sabera.sendCanvasAnimationFrame(sabera.image.fromSource(view, W, H));
+
+      if (hit) return gameOver();
+      score++;
+      if (score % 10 === 0) sabera.sendCanvasElements([{ id: 0, x: 8, y: 8, width: 300, height: 34, text: `SCORE ${score}` }]);
+      document.getElementById('info').textContent = `SCORE ${score}`;
+    }
+
+    function draw(hit) {
+      g.fillStyle = '#000';
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = '#888';
+      rocks.forEach((r) => { g.beginPath(); g.arc(r.x, r.y, r.r, 0, Math.PI * 2); g.fill(); });
+      g.fillStyle = hit ? '#fff' : '#ddd';
+      g.beginPath();
+      g.moveTo(player, H - 16); g.lineTo(player - 6, H - 4); g.lineTo(player + 6, H - 4);
+      g.fill();
+      g.strokeStyle = '#444';
+      g.strokeRect(0.5, 0.5, W - 1, H - 1);
+    }
+
+    function gameOver() {
+      clearInterval(timer);
+      playing = false;
+      best = Math.max(best, score);
+      document.getElementById('info').textContent = `GAME OVER  SCORE ${score} / BEST ${best}`;
+      setTimeout(() => {
+        sabera.stopCanvasAnimation();
+        showTitle(`GAME OVER\nSCORE ${score}  BEST ${best}\nタップで再開`);
+      }, 800);
+    }
+  </script>
+</body>
+</html>
